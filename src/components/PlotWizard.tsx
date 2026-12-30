@@ -17,8 +17,9 @@ export function PlotWizard() {
   return (
     <main className="wizard">
       <section className="card">
+        <div>
         <h1>House designer</h1>
-        <p>Set the plot, then draw walls, furnish rooms, and walk the 3D house. Guidance only, not a permit drawing.</p>
+        <p>Set the plot, start from a furnished 2BHK, then edit walls and walk the house. Guidance only, not a permit drawing.</p>
         <div className="grid">
           <label>
             Width
@@ -132,6 +133,17 @@ export function PlotWizard() {
             Open last project
           </button>
         </div>
+        </div>
+        <aside className="preview">
+          <svg viewBox={`-2 -2 ${plot.width + 4} ${plot.depth + 4}`}>
+            <rect x={0} y={0} width={plot.width} height={plot.depth} fill="#e4d3b4" stroke="#8a6a45" strokeWidth="0.2" />
+            <rect x={box.x} y={box.y} width={box.w} height={box.d} fill="#fff8ea" stroke="#b5523a" strokeDasharray="0.8 0.5" strokeWidth="0.15" />
+            <text x={plot.width / 2} y={-0.4} textAnchor="middle" fontSize="1.6" fill="#5b666c">N</text>
+          </svg>
+          <p className="muted">
+            {plot.width} x {plot.depth} ft {plot.type} plot. Dashed box is the buildable area.
+          </p>
+        </aside>
       </section>
     </main>
   )

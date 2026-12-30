@@ -2,8 +2,8 @@ import { create } from 'zustand'
 import { CATALOG } from './model/catalog'
 import { clampFurniture, snap } from './model/geometry'
 import { nid } from './model/ids'
-import { detectRooms } from './model/rooms'
-import { newProject } from './model/sample'
+import { detectRooms, nameRooms } from './model/rooms'
+import { isBareStarter, newProject } from './model/sample'
 import { defaultPlot } from './model/setbacks'
 import type { Floor, Furniture, Opening, Plot, Project, Stair, Tool, ViewMode, Wall } from './model/types'
 import { saveProject } from './storage'
@@ -52,7 +52,10 @@ function withRooms(project: Project): Project {
   return {
     ...project,
     updatedAt: Date.now(),
-    floors: project.floors.map((floor) => ({ ...floor, rooms: detectRooms(floor, project.plot) })),
+    floors: project.floors.map((floor) => {
+      const rooms = detectRooms(floor, project.plot)
+      return { ...floor, rooms: nameRooms({ ...floor, rooms }) }
+    }),
   }
 }
 
@@ -89,10 +92,13 @@ export const useStore = create<State>((set, get) => ({
   future: [],
   start: (plot) => {
     const project = withRooms(newProject(plot))
-    set({ project, past: [], future: [], view: 'plan', tool: 'select' })
+    set({ project, past: [], future: [], view: 'orbit', tool: 'select' })
     void saveProject(project)
   },
-  load: (project) => set({ project: withRooms(project), past: [], future: [], view: 'plan' }),
+  load: (project) => {
+    const next = isBareStarter(project) ? { ...newProject(project.plot), id: project.id } : project
+    set({ project: withRooms(next), past: [], future: [], view: 'orbit', tool: 'select' })
+  },
   close: () => set({ project: null, past: [], future: [], selectedId: null }),
   setTool: (tool) => set({ tool }),
   setView: (view) => set({ view }),

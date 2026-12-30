@@ -110,6 +110,12 @@ export function PlanEditor() {
       }}
     >
       <rect x={0} y={0} width={project.plot.width} height={project.plot.depth} className="plot" />
+      {Array.from({ length: Math.floor(project.plot.width / 5) + 1 }, (_, i) => (
+        <line key={`vx${i}`} x1={i * 5} y1={0} x2={i * 5} y2={project.plot.depth} className="gridline" />
+      ))}
+      {Array.from({ length: Math.floor(project.plot.depth / 5) + 1 }, (_, i) => (
+        <line key={`hy${i}`} x1={0} y1={i * 5} x2={project.plot.width} y2={i * 5} className="gridline" />
+      ))}
       <rect x={box.x} y={box.y} width={box.w} height={box.d} className="envelope" />
       {floor.walls.map((wall) => (
         <line
@@ -127,27 +133,51 @@ export function PlanEditor() {
         const wall = floor.walls.find((w) => w.id === op.wallId)
         if (!wall) return null
         const p = pointOnWall(wall, op.t)
-        return <circle key={op.id} cx={p.x} cy={p.y} r={op.kind === 'door' ? 0.7 : 0.5} className={op.kind} />
+        const ang = (Math.atan2(wall.y2 - wall.y1, wall.x2 - wall.x1) * 180) / Math.PI
+        return (
+          <g key={op.id} transform={`translate(${p.x} ${p.y}) rotate(${ang})`}>
+            <line x1={-op.width / 2} y1={0} x2={op.width / 2} y2={0} className={op.kind} />
+            {op.kind === 'door' ? <path d={`M ${-op.width / 2} 0 A ${op.width} ${op.width} 0 0 1 ${op.width / 2} 0`} className="door" /> : null}
+          </g>
+        )
       })}
       {floor.stairs.map((stair) => (
         <rect key={stair.id} x={stair.x} y={stair.y} width={stair.w} height={stair.d} className="stair" />
       ))}
-      {floor.furniture.map((item) => (
-        <rect
-          key={item.id}
-          x={item.x - item.w / 2}
-          y={item.y - item.d / 2}
-          width={item.w}
-          height={item.d}
-          transform={`rotate(${item.rot} ${item.x} ${item.y})`}
-          className={selectedId === item.id ? 'furn on' : 'furn'}
-        />
-      ))}
-      {rooms.map((room) => (
-        <text key={room.id} x={room.cx} y={room.cy} className="rlabel">
-          {room.name} {room.area.toFixed(0)}
-        </text>
-      ))}
+      {floor.furniture.map((item) => {
+        const piece = CATALOG.find((entry) => entry.id === item.catalogId)
+        return (
+          <g key={item.id} transform={`rotate(${item.rot} ${item.x} ${item.y})`}>
+            <rect
+              x={item.x - item.w / 2}
+              y={item.y - item.d / 2}
+              width={item.w}
+              height={item.d}
+              rx={0.25}
+              fill={piece?.color ?? '#8a6a45'}
+              className={selectedId === item.id ? 'furn on' : 'furn'}
+            />
+            <text x={item.x} y={item.y + 0.35} className="flabel">
+              {piece?.name ?? item.catalogId}
+            </text>
+          </g>
+        )
+      })}
+      {rooms.map((room) => {
+        const above = room.cy - 2.2
+        const clash = floor.furniture.some(
+          (item) =>
+            room.cx > item.x - item.w / 2 - 0.3 &&
+            room.cx < item.x + item.w / 2 + 0.3 &&
+            above > item.y - item.d / 2 - 0.35 &&
+            above < item.y + item.d / 2 + 0.8,
+        )
+        return (
+          <text key={room.id} x={room.cx} y={clash ? room.cy + 2 : above} className="rlabel">
+            {room.name} {room.area.toFixed(0)}
+          </text>
+        )
+      })}
       {draft ? <circle cx={draft.x} cy={draft.y} r={0.4} className="draft" /> : null}
       <text x={0.4} y={-1.2} className="axis">
         N

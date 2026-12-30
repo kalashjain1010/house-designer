@@ -23,4 +23,4 @@ Copy `.env.example` to `.env` and set `OPENAI_API_KEY` if you want the hosted he
 
 ## Host
 
-Private GitHub repo, deployed on Vercel. Set `OPENAI_API_KEY` in the Vercel project env if needed.
+Deployed on Vercel. Set `OPENAI_API_KEY` in the Vercel project env if you want the hosted helper to add a note.

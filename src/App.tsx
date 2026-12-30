@@ -1,15 +1,34 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { PlanEditor } from './components/PlanEditor'
 import { PlotWizard } from './components/PlotWizard'
-
 import { CATALOG } from './model/catalog'
 import { checkProject } from './model/rules'
 import { ruleSuggestion } from './model/suggest'
-import type { FloorFinish, Project, RoofType, WallType } from './model/types'
+import type { FloorFinish, Project, RoofType, Tool, WallType } from './model/types'
 import { listProjects } from './storage'
 import { useStore } from './store'
 
 const Viewer3D = lazy(() => import('./components/Viewer3D').then((mod) => ({ default: mod.Viewer3D })))
+
+const TOOLS: { id: Tool; label: string }[] = [
+  { id: 'select', label: 'Select' },
+  { id: 'wall', label: 'Wall' },
+  { id: 'door', label: 'Door' },
+  { id: 'window', label: 'Window' },
+  { id: 'stair', label: 'Stair' },
+  { id: 'furniture', label: 'Furnish' },
+  { id: 'erase', label: 'Erase' },
+]
+
+const HINT: Record<Tool, string> = {
+  select: 'Click a wall or piece to edit it.',
+  wall: 'Tap two points to draw a wall.',
+  door: 'Tap a wall to place a door.',
+  window: 'Tap a wall to place a window.',
+  stair: 'Tap the plan to place stairs.',
+  furniture: 'Pick a piece, then tap the room.',
+  erase: 'Tap a wall, door, or piece to remove it.',
+}
 
 export default function App() {
   const project = useStore((s) => s.project)
@@ -69,15 +88,17 @@ function Studio({ project }: { project: Project }) {
   }
 
   return (
-    <div className="studio">
+    <div className={view === 'plan' ? 'studio' : 'studio viewing'}>
       <header>
-        <strong>House designer</strong>
-        <div className="row">
+        <strong>{project.name}</strong>
+        <div className="modes">
           {(['plan', 'orbit', 'walk'] as const).map((mode) => (
             <button key={mode} type="button" className={view === mode ? 'on' : ''} onClick={() => setView(mode)}>
-              {mode}
+              {mode === 'plan' ? 'Plan' : mode === 'orbit' ? '3D' : 'Walk'}
             </button>
           ))}
+        </div>
+        <div className="row">
           <button type="button" onClick={undo}>
             Undo
           </button>
@@ -91,7 +112,7 @@ function Studio({ project }: { project: Project }) {
               close()
             }}
           >
-            New
+            New plot
           </button>
           <button
             type="button"
@@ -119,14 +140,28 @@ function Studio({ project }: { project: Project }) {
           </label>
         </div>
       </header>
-      <aside>
-        <p className="muted">Tools</p>
-        {(['select', 'wall', 'door', 'window', 'stair', 'furniture', 'erase'] as const).map((name) => (
-          <button key={name} type="button" className={tool === name ? 'on' : ''} onClick={() => setTool(name)}>
-            {name}
-          </button>
-        ))}
-        <p className="muted">Floors</p>
+      {view === 'plan' ? (
+        <aside className="rail">
+          {TOOLS.map((item) => (
+            <button key={item.id} type="button" className={tool === item.id ? 'on' : ''} onClick={() => setTool(item.id)}>
+              {item.label}
+            </button>
+          ))}
+          <p className="hint">{HINT[tool]}</p>
+        </aside>
+      ) : null}
+      <section className="stage">
+        {view === 'plan' ? (
+          <PlanEditor />
+        ) : (
+          <Suspense fallback={<p className="muted">Opening the house…</p>}>
+            <Viewer3D mode={view} />
+          </Suspense>
+        )}
+      </section>
+      {view === 'plan' ? (
+      <aside className="help">
+        <h2>House</h2>
         {project.floors.map((item) => (
           <button
             key={item.id}
@@ -165,7 +200,7 @@ function Studio({ project }: { project: Project }) {
             </select>
           </label>
         ) : null}
-        <p className="muted">Furniture</p>
+        <h2>Furniture</h2>
         {CATALOG.map((item) => (
           <button
             key={item.id}
@@ -181,7 +216,7 @@ function Studio({ project }: { project: Project }) {
             Rotate 15°
           </button>
         ) : null}
-        <p className="muted">Rooms</p>
+        <h2>Rooms</h2>
         {floor.rooms.map((room) => (
           <label key={room.id}>
             {room.area.toFixed(0)} sq ft
@@ -189,17 +224,6 @@ function Studio({ project }: { project: Project }) {
             <input type="color" value={room.paint} onChange={(e) => paintRoom(room.id, e.target.value)} />
           </label>
         ))}
-      </aside>
-      <section className="stage">
-        {view === 'plan' ? (
-          <PlanEditor />
-        ) : (
-          <Suspense fallback={<p className="muted">Loading 3D…</p>}>
-            <Viewer3D mode={view} />
-          </Suspense>
-        )}
-      </section>
-      <aside className="help">
         <h2>Rules</h2>
         {warnings.length ? warnings.map((w) => <p key={w.id}>{w.text}</p>) : <p>No rule warnings.</p>}
         <h2>Design help</h2>
@@ -226,6 +250,7 @@ function Studio({ project }: { project: Project }) {
         ) : null}
         <p className="muted">Not a permit drawing. Check local bylaws with a licensed professional.</p>
       </aside>
+      ) : null}
     </div>
   )
 }

@@ -61,6 +61,36 @@ export function detectRooms(floor: Floor, plot: Plot): Room[] {
   return rooms
 }
 
+const ROOM_NAMES: Record<string, string> = {
+  sofa: 'Living',
+  counter: 'Kitchen',
+  wc: 'Bath',
+  bed: 'Bedroom',
+  dining: 'Dining',
+}
+
+export function nameRooms(floor: Floor): Room[] {
+  const used = new Map<string, number>()
+  return floor.rooms.map((room) => {
+    if (!room.name.startsWith('Room ')) return room
+    const rank = ['sofa', 'counter', 'wc', 'bed', 'dining']
+    let best: { name: string; rank: number; dist: number } | null = null
+    for (const item of floor.furniture) {
+      const label = ROOM_NAMES[item.catalogId]
+      if (!label) continue
+      const dist = Math.hypot(item.x - room.cx, item.y - room.cy)
+      const itemRank = rank.indexOf(item.catalogId)
+      if (dist < 10 && (!best || itemRank < best.rank || (itemRank === best.rank && dist < best.dist))) {
+        best = { name: label, rank: itemRank, dist }
+      }
+    }
+    if (!best) return { ...room, name: room.area > 70 ? 'Hall' : room.name }
+    const n = (used.get(best.name) ?? 0) + 1
+    used.set(best.name, n)
+    return { ...room, name: n > 1 || best.name === 'Bedroom' ? `${best.name} ${n}` : best.name }
+  })
+}
+
 function paintWall(blocked: Uint8Array, cols: number, rows: number, wall: Wall) {
   const len = Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1)
   const steps = Math.max(1, Math.ceil(len / (STEP / 2)))
