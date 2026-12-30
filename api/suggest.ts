@@ -1,8 +1,8 @@
-import { ruleSuggestion } from '../src/model/suggest.ts'
-import type { Project } from '../src/model/types.ts'
-
-type Req = { method?: string; body?: { project?: Project } }
+type Req = { method?: string; body?: { project?: unknown } }
 type Res = { status: (code: number) => Res; json: (body: unknown) => void; setHeader: (k: string, v: string) => void }
+
+const FALLBACK =
+  'Rule layout: keep walls inside the setback box, put living to the south, and leave a clear door path.'
 
 export default async function handler(req: Req, res: Res) {
   res.setHeader('cache-control', 'no-store')
@@ -10,15 +10,13 @@ export default async function handler(req: Req, res: Res) {
     res.status(405).json({ note: 'POST only' })
     return
   }
-  const project = req.body?.project
-  if (!project) {
+  if (!req.body?.project) {
     res.status(400).json({ note: 'Missing project' })
     return
   }
-  const fallback = ruleSuggestion(project)
   const key = process.env.OPENAI_API_KEY
   if (!key) {
-    res.status(200).json(fallback)
+    res.status(200).json({ note: FALLBACK })
     return
   }
   try {
@@ -33,15 +31,15 @@ export default async function handler(req: Req, res: Res) {
             content:
               'You help lay out a small house. Reply with JSON only: {"note": string}. Do not invent a full project. Keep the note under 400 characters.',
           },
-          { role: 'user', content: JSON.stringify({ plot: project.plot, rooms: project.floors[0]?.rooms ?? [] }) },
+          { role: 'user', content: JSON.stringify(req.body.project) },
         ],
       }),
     })
     const data = (await ai.json()) as { choices?: { message?: { content?: string } }[] }
     const text = data.choices?.[0]?.message?.content ?? ''
     const parsed = JSON.parse(text) as { note?: string }
-    res.status(200).json({ note: parsed.note || fallback.note, project: fallback.project })
+    res.status(200).json({ note: parsed.note || FALLBACK })
   } catch {
-    res.status(200).json(fallback)
+    res.status(200).json({ note: FALLBACK })
   }
 }
